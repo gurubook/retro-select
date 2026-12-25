@@ -22,7 +22,8 @@ func TestMatchesExt(t *testing.T) {
 		// Files without any extension are ROM candidates for every core.
 		{"Donkey Kong", []string{"sfc"}, true},
 		{"Donkey Kong", []string{""}, true},
-		{"game v1.2", []string{"sfc"}, false}, // has a (non-matching) extension
+		{"game v1.2", []string{"sfc"}, false},              // has a (non-matching) extension
+		{"'Oddworld - Abe's Oddysee (Europe)'", nil, true}, // no extension, space inside and special chars should match
 	}
 	for _, tc := range cases {
 		if got := MatchesExt(tc.name, tc.exts); got != tc.want {
