@@ -18,16 +18,22 @@ type Entry struct {
 
 // MatchesExt reports whether name carries one of extensions
 // (case-insensitive, with or without a leading dot). An empty extension
-// list matches every file.
+// list — or an empty entry within it — matches every file, and a file
+// without any extension (no dot in its name) matches every core: ROMs
+// are not always named with one.
 func MatchesExt(name string, extensions []string) bool {
 	if len(extensions) == 0 {
+		return true
+	}
+	if filepath.Ext(name) == "" {
 		return true
 	}
 	lower := strings.ToLower(name)
 	for _, ext := range extensions {
 		ext = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))
+		// accept empty extension
 		if ext == "" {
-			continue
+			return true
 		}
 		if strings.HasSuffix(lower, "."+ext) {
 			return true
@@ -36,9 +42,11 @@ func MatchesExt(name string, extensions []string) bool {
 	return false
 }
 
-// List returns the ROM files in dir whose names match extensions, sorted
-// case-insensitively by name. Directories and hidden files (leading ".")
-// are skipped.
+// List returns the ROM files in dir whose names match extensions (files
+// without an extension always match), sorted case-insensitively by name.
+// Directories and hidden files (leading ".") are skipped. Names may
+// contain spaces; callers pass them to exec directly and must not
+// re-tokenize them.
 func List(dir string, extensions []string) ([]Entry, error) {
 	dirents, err := os.ReadDir(dir)
 	if err != nil {

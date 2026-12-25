@@ -15,8 +15,7 @@ build:
 build-sdl:
 	go build -tags sdl -o $(BIN) ./cmd/retro-select
 
-# Device build: ARMv7 hard-float, no SDL (fbdev display + evdev
-# keyboard input). CGO_ENABLED=1 is
+# Device build: ARMv7 hard-float, no SDL (fbdev only). CGO_ENABLED=1 is
 # required: Go disables cgo by default when cross-compiling, and the
 # fbdev/core-probe packages are cgo-only.
 # Override the toolchain with, e.g., make cross-arm CROSS_CC=clang.

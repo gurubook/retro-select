@@ -8,6 +8,7 @@ package ui
 import (
 	"fmt"
 	"image/color"
+	"strings"
 
 	"github.com/gurubook/retro-select/internal/config"
 	"github.com/gurubook/retro-select/internal/cores"
@@ -235,7 +236,10 @@ func (a *App) selectRom() {
 		return
 	}
 	e := a.roms[a.romList.cursor]
-	line, err := launch.Expand(a.cfg.Launch.Template, launch.Vars{
+	// Build tokenizes the template first and substitutes afterwards, so
+	// ROM paths with spaces (or quotes) stay a single argument whether
+	// or not the template quotes the placeholder.
+	args, err := launch.Build(a.cfg.Launch.Template, launch.Vars{
 		Core:     a.core.Path,
 		CoreName: a.core.Name,
 		Rom:      e.Path,
@@ -245,13 +249,7 @@ func (a *App) selectRom() {
 		a.message = "bad launch template"
 		return
 	}
-	fmt.Printf("Will launch %s\n", line)
-
-	args, err := launch.Tokenize(line)
-	if err != nil {
-		a.message = "bad launch template"
-		return
-	}
+	fmt.Printf("Will launch %s\n", strings.Join(args, " "))
 	a.launch = &LaunchRequest{Args: args, Wait: !a.cfg.Launch.ExitAfterLaunch}
 }
 

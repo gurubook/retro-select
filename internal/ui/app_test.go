@@ -125,6 +125,42 @@ func TestSelectRomBuildsLaunchRequest(t *testing.T) {
 	}
 }
 
+func TestLaunchRomNoExtWithSpaces(t *testing.T) {
+	a := newTestApp(t, testCores())
+	// A ROM without an extension and with spaces in its name must be
+	// listed and must launch as a single argument, even though the test
+	// template does not quote {rom}.
+	name := "Donkey Kong (arcade)"
+	romPath := filepath.Join(a.cfg.RomDir("snes9x"), name)
+	if err := os.WriteFile(romPath, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.Handle(input.ActionDown) // -> snes9x
+	a.Handle(input.ActionSelect)
+	if got := a.takeRomNames(); !slices.Contains(got, name) {
+		t.Fatalf("roms = %v, want it to contain %q", got, name)
+	}
+	// Move the cursor onto the new ROM (it sorts first).
+	for i := 0; i < len(a.roms); i++ {
+		if a.roms[a.romList.cursor].Name == name {
+			break
+		}
+		a.Handle(input.ActionDown)
+	}
+	if a.roms[a.romList.cursor].Name != name {
+		t.Fatalf("cursor never reached %q", name)
+	}
+	a.Handle(input.ActionSelect)
+	lr := a.TakeLaunch()
+	if lr == nil {
+		t.Fatal("no launch request")
+	}
+	want := []string{"emulator", "-L", "/cores/snes9x_libretro.so", romPath}
+	if !slices.Equal(lr.Args, want) {
+		t.Errorf("args = %q, want %q", lr.Args, want)
+	}
+}
+
 func TestBackAtRootQuits(t *testing.T) {
 	a := newTestApp(t, testCores())
 	a.Handle(input.ActionBack)

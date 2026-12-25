@@ -7,37 +7,89 @@ import (
 	"testing"
 )
 
-func TestExpand(t *testing.T) {
+func TestBuild(t *testing.T) {
 	v := Vars{
 		Core:     "/usr/lib/libretro/snes9x_libretro.so",
 		CoreName: "snes9x",
 		Rom:      "/roms/snes/zelda.sfc",
 		RomDir:   "/roms/snes",
 	}
-	cases := []struct{ in, want string }{
-		{"retroarch -L {core} {rom}", "retroarch -L /usr/lib/libretro/snes9x_libretro.so /roms/snes/zelda.sfc"},
+	cases := []struct {
+		in   string
+		want []string
+	}{
+		{"retroarch -L {core} {rom}", []string{"retroarch", "-L", "/usr/lib/libretro/snes9x_libretro.so", "/roms/snes/zelda.sfc"}},
 		// {core} must not clobber {core_name}.
-		{"{core_name}:{core}", "snes9x:/usr/lib/libretro/snes9x_libretro.so"},
-		{"emu --dir {rom_dir} --game {rom}", "emu --dir /roms/snes --game /roms/snes/zelda.sfc"},
-		{"no placeholders", "no placeholders"},
-		{"unbalanced { stays literal", "unbalanced { stays literal"},
+		{"{core_name}:{core}", []string{"snes9x:/usr/lib/libretro/snes9x_libretro.so"}},
+		{"emu --dir {rom_dir} --game {rom}", []string{"emu", "--dir", "/roms/snes", "--game", "/roms/snes/zelda.sfc"}},
+		{"no placeholders", []string{"no", "placeholders"}},
+		{"unbalanced { stays literal", []string{"unbalanced", "{", "stays", "literal"}},
 	}
 	for _, tc := range cases {
-		got, err := Expand(tc.in, v)
+		got, err := Build(tc.in, v)
 		if err != nil {
-			t.Errorf("Expand(%q): %v", tc.in, err)
+			t.Errorf("Build(%q): %v", tc.in, err)
 			continue
 		}
-		if got != tc.want {
-			t.Errorf("Expand(%q) = %q, want %q", tc.in, got, tc.want)
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Build(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
 
-func TestExpandUnknownPlaceholder(t *testing.T) {
-	_, err := Expand("{core} {bogus}", Vars{})
+func TestBuildSpacesInValues(t *testing.T) {
+	// ROM and core paths with spaces must survive as single arguments,
+	// whether the template quotes the placeholder or not.
+	v := Vars{
+		Core:   "/cores/My Core_libretro.so",
+		RomDir: "/roms/My Roms",
+		Rom:    "/roms/My Roms/Donkey Kong (US).sfc",
+	}
+	cases := []struct {
+		in   string
+		want []string
+	}{
+		{"emu {core} {rom}", []string{"emu", "/cores/My Core_libretro.so", "/roms/My Roms/Donkey Kong (US).sfc"}},
+		{`emu "{core}" "{rom}"`, []string{"emu", "/cores/My Core_libretro.so", "/roms/My Roms/Donkey Kong (US).sfc"}},
+		{"emu --game={rom}", []string{"emu", "--game=/roms/My Roms/Donkey Kong (US).sfc"}},
+		{"emu --dir={rom_dir}", []string{"emu", "--dir=/roms/My Roms"}},
+	}
+	for _, tc := range cases {
+		got, err := Build(tc.in, v)
+		if err != nil {
+			t.Errorf("Build(%q): %v", tc.in, err)
+			continue
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Build(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestBuildValueWithQuotes(t *testing.T) {
+	// Substitution happens after tokenizing: a value containing quote
+	// characters is inserted verbatim and cannot corrupt the arguments.
+	v := Vars{Rom: `He said "hi".sfc`}
+	got, err := Build(`emu {rom}`, v)
+	want := []string{"emu", `He said "hi".sfc`}
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Build = %q, want %q", got, want)
+	}
+}
+
+func TestBuildUnknownPlaceholder(t *testing.T) {
+	_, err := Build("{core} {bogus}", Vars{})
 	if err == nil || !strings.Contains(err.Error(), "{bogus}") {
 		t.Fatalf("err = %v, want unknown placeholder {bogus}", err)
+	}
+}
+
+func TestBuildUnterminatedQuote(t *testing.T) {
+	if _, err := Build(`emu 'unterminated`, Vars{}); err == nil {
+		t.Fatal("Build with unterminated quote in template succeeded")
 	}
 }
 

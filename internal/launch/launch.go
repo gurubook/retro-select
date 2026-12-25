@@ -1,4 +1,10 @@
 // Package launch runs the configured command when a ROM is selected.
+//
+// The command comes from a template with {core}, {core_name}, {rom} and
+// {rom_dir} placeholders. Build tokenizes the template first and
+// substitutes placeholders afterwards, so substituted values (ROM and
+// core paths) may contain spaces or quote characters without breaking
+// argument boundaries.
 package launch
 
 import (
@@ -17,15 +23,40 @@ type Vars struct {
 	RomDir   string // {rom_dir}: directory the ROM was listed from
 }
 
-// Expand replaces {core}, {core_name}, {rom} and {rom_dir} in template in a
+// Build expands the launch template and tokenizes it into command
+// arguments.
+//
+// Tokenizing happens before substitution: the template's quotes are
+// consumed first, then each placeholder is replaced inside the token it
+// appears in. A substituted value therefore becomes exactly one argument
+// even when it contains spaces or quote characters, and the template may
+// quote the placeholder ("{rom}") or leave it bare — both yield the same
+// single argument. Unknown placeholders are an error.
+func Build(template string, v Vars) ([]string, error) {
+	tokens, err := Tokenize(template)
+	if err != nil {
+		return nil, err
+	}
+	args := make([]string, 0, len(tokens))
+	for _, tok := range tokens {
+		s, err := expand(tok, v)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, s)
+	}
+	return args, nil
+}
+
+// expand replaces {core}, {core_name}, {rom} and {rom_dir} in s in a
 // single pass (so "{core}" never clobbers "{core_name}"). Unknown
-// placeholders are an error.
-func Expand(template string, v Vars) (string, error) {
+// placeholders are an error; an unterminated "{" stays literal.
+func expand(s string, v Vars) (string, error) {
 	var b strings.Builder
-	for i := 0; i < len(template); {
-		if template[i] == '{' {
-			if j := strings.IndexByte(template[i:], '}'); j >= 0 {
-				name := template[i : i+j+1]
+	for i := 0; i < len(s); {
+		if s[i] == '{' {
+			if j := strings.IndexByte(s[i:], '}'); j >= 0 {
+				name := s[i : i+j+1]
 				val, ok := lookup(name, v)
 				if !ok {
 					return "", fmt.Errorf("unknown placeholder %s in launch template", name)
@@ -35,7 +66,7 @@ func Expand(template string, v Vars) (string, error) {
 				continue
 			}
 		}
-		b.WriteByte(template[i])
+		b.WriteByte(s[i])
 		i++
 	}
 	return b.String(), nil

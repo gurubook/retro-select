@@ -248,15 +248,12 @@ func cmdCheck(args []string) error {
 		fmt.Printf("  roms: %-16s %s (%d)\n", c.Name, dir, len(entries))
 	}
 
-	// Validate the launch template: placeholders must be known and the
-	// resulting command line must tokenize (quotes balanced).
-	line, err := launch.Expand(cfg.Launch.Template, launch.Vars{
+	// Validate the launch template the same way the UI builds it: the
+	// template must tokenize (quotes balanced) and every placeholder
+	// must be known.
+	cmdArgs, err := launch.Build(cfg.Launch.Template, launch.Vars{
 		Core: "{core}", CoreName: "{core_name}", Rom: "{rom}", RomDir: "{rom_dir}",
 	})
-	if err != nil {
-		return fmt.Errorf("launch template: %w", err)
-	}
-	cmdArgs, err := launch.Tokenize(line)
 	if err != nil {
 		return fmt.Errorf("launch template: %w", err)
 	}

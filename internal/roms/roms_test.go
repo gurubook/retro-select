@@ -16,9 +16,13 @@ func TestMatchesExt(t *testing.T) {
 		{"GAME.SFC", []string{"sfc"}, true},
 		{"game.sfc", []string{".sfc"}, true},
 		{"game.zip", []string{"sfc"}, false},
-		{"game.sfc", nil, true},           // empty list matches all
-		{"game.sfc", []string{""}, false}, // empty ext matches nothing
+		{"game.sfc", nil, true},          // empty list matches all
+		{"game.sfc", []string{""}, true}, // empty ext entry matches all
 		{"snapshot.state.sfc", []string{"sfc"}, true},
+		// Files without any extension are ROM candidates for every core.
+		{"Donkey Kong", []string{"sfc"}, true},
+		{"Donkey Kong", []string{""}, true},
+		{"game v1.2", []string{"sfc"}, false}, // has a (non-matching) extension
 	}
 	for _, tc := range cases {
 		if got := MatchesExt(tc.name, tc.exts); got != tc.want {
@@ -35,6 +39,7 @@ func TestList(t *testing.T) {
 		"Alpha.zip":             "f",
 		"notes.txt":             "g",
 		".hidden.sfc":           "h",
+		"Donkey Kong":           "abc", // no extension, spaces in the name
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -53,8 +58,9 @@ func TestList(t *testing.T) {
 	for _, e := range got {
 		names = append(names, e.Name)
 	}
-	// Sorted case-insensitively; .txt/.zip/hidden/dir excluded.
-	want := []string{"Super Mario World.sfc", "zelda.sfc"}
+	// Sorted case-insensitively; .txt/.zip/hidden/dir excluded, the
+	// extension-less "Donkey Kong" included.
+	want := []string{"Donkey Kong", "Super Mario World.sfc", "zelda.sfc"}
 	if len(names) != len(want) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
@@ -66,7 +72,7 @@ func TestList(t *testing.T) {
 	if got[0].Size != 3 {
 		t.Errorf("size = %d, want 3", got[0].Size)
 	}
-	if got[0].Path != filepath.Join(dir, "Super Mario World.sfc") {
+	if got[0].Path != filepath.Join(dir, "Donkey Kong") {
 		t.Errorf("path = %q", got[0].Path)
 	}
 }
