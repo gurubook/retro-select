@@ -1,0 +1,22 @@
+# Builder image for retro-select's ARM cross-compilation, for hosts that
+# do not have the ARM toolchain installed locally.
+#
+# Build once with:  make cross-image
+# Build the binary with:  make cross-arm-docker
+FROM golang:1.27-bookworm
+
+# The target handheld runs musl libc (1.2.6), NOT glibc: a glibc-dynamic
+# binary segfaults at startup there (the device ships only a musl-built
+# ld-linux-armhf.so.3 stub and no libc.so.6). So build against musl with
+# the prebuilt musl.cc cross-toolchain (gcc 11.2.1, musl 1.2.2+50 — older
+# than the device's musl, so its exported symbols are a safe subset).
+RUN curl -sL https://musl.cc/arm-linux-musleabihf-cross.tgz \
+	| tar -xz -C /opt --strip-components=1
+
+# make cross-arm picks this up via the Makefile's CROSS_CC ?= default.
+ENV CROSS_CC=/opt/bin/arm-linux-musleabihf-gcc
+
+WORKDIR /src
+
+# Default action: build the ARMv7 device binary into /src/bin.
+CMD ["make", "cross-arm"]

@@ -1,0 +1,39 @@
+# retro-select configuration
+#
+# Search order: --config flag, $RETRO_SELECT_CONFIG,
+# ~/.config/retro-select/config.toml, ./config.toml, built-in defaults.
+
+[display]
+backend = "auto" # auto | fbdev | sdl | null
+width = 320
+height = 320
+fb = "/dev/fb0"
+format = "auto" # auto | rgb565 | xrgb8888 (panel pixel format)
+
+[input]
+# Keyboard source for backends that don't provide input themselves
+# (fbdev, null). "auto" opens the first evdev keyboard found under
+# /dev/input; "off" disables keyboard input; or name a device path,
+# e.g. "/dev/input/event0". Ignored when the SDL2 backend is active
+# (it delivers keyboard input itself).
+device = "auto"
+
+[cores]
+dirs = ["/usr/lib/libretro"]
+pattern = "*_libretro.so"
+
+[rom_dirs]
+# Per-core directories live under the default root: default/<core name>.
+default = "~/roms"
+# Per-core overrides:
+# gambatte = "~/roms/gb"
+# snes9x = "~/roms/snes"
+
+[ui]
+# font = "/path/to/font.ttf" # default: embedded VT323 (OFL, see internal/font/OFL.txt)
+# font_size = 20             # pixel size of the embedded font
+
+[launch]
+# Placeholders: {core} {core_name} {rom} {rom_dir}
+template = "retrorun-sdl2-picocalc \"{core}\" \"{rom}\""
+exit_after_launch = false
