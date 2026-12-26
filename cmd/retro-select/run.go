@@ -45,7 +45,7 @@ func runUI(args []string) error {
 	// source SDL2 reads on the desktop.
 	var kb *input.Keyboard
 	if !backend.HandlesKeyboard() {
-		kb, err = input.KeyboardFor(cfg.Input.Device)
+		kb, err = input.OpenKeyboard(cfg.Input.Device)
 		if err != nil {
 			if strings.EqualFold(strings.TrimSpace(cfg.Input.Device), "auto") {
 				fmt.Fprintln(os.Stderr, "warning: keyboard input disabled:", err)
@@ -83,6 +83,11 @@ func runUI(args []string) error {
 			}
 		}
 		if lr := app.TakeLaunch(); lr != nil {
+			if kb != nil {
+				fmt.Fprintln(os.Stdout, "Releasing keyboard")
+				kb.Close()
+				kb = nil
+			}
 			if _, err := launch.Run(lr.Args, lr.Wait); err != nil {
 				fmt.Fprintln(os.Stderr, "launch:", err)
 				if lr.Wait {
@@ -93,6 +98,24 @@ func runUI(args []string) error {
 			}
 			if !lr.Wait {
 				return nil // exit_after_launch: the emulator owns the screen now
+			}
+
+			// re-open the keyboard after returning from the launched process
+			if !backend.HandlesKeyboard() {
+				fmt.Fprintln(os.Stdout, "Re-opening keyboard")
+				kb, err = input.OpenKeyboard(cfg.Input.Device)
+				if err != nil {
+					if strings.EqualFold(strings.TrimSpace(cfg.Input.Device), "auto") {
+						fmt.Fprintln(os.Stderr, "warning: keyboard input disabled:", err)
+					} else {
+						return fmt.Errorf("keyboard: %w", err)
+					}
+					kb = nil
+				}
+			}
+			if kb != nil {
+				defer kb.Close()
+				fmt.Fprintf(os.Stderr, "input: keyboard %s\n", kb)
 			}
 			app.MarkDirty() // wait mode: emulator exited, back to the UI
 			continue

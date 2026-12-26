@@ -90,7 +90,7 @@ func (b *sdlBackend) PollActions() []input.Action {
 			if e.Type != sdl.KEYDOWN {
 				continue
 			}
-			act, ok := keyAction(e.Keysym.Sym)
+			act, ok := input.KeyAction(e.Keysym.Sym)
 			if !ok {
 				continue
 			}
@@ -103,22 +103,6 @@ func (b *sdlBackend) PollActions() []input.Action {
 		}
 	}
 	return actions
-}
-
-func keyAction(sym sdl.Keycode) (input.Action, bool) {
-	switch sym {
-	case sdl.K_UP, sdl.K_k, sdl.K_w:
-		return input.ActionUp, true
-	case sdl.K_DOWN, sdl.K_j, sdl.K_s:
-		return input.ActionDown, true
-	case sdl.K_RETURN, sdl.K_KP_ENTER, sdl.K_SPACE, sdl.K_z:
-		return input.ActionSelect, true
-	case sdl.K_ESCAPE, sdl.K_x, sdl.K_BACKSPACE:
-		return input.ActionBack, true
-	case sdl.K_q:
-		return input.ActionQuit, true
-	}
-	return input.ActionNone, false
 }
 
 func (b *sdlBackend) Close() error {

@@ -49,7 +49,10 @@ type Display struct {
 // Input configures the keyboard source used by backends that do not
 // deliver keyboard input themselves (fbdev, null).
 type Input struct {
-	Device string `toml:"device"` // "auto", "off", or an evdev device path
+	// "auto" or "sdl" open the SDL2 keyboard (SDL selects the input
+	// devices itself); "" / "off" / "none" disable it. Explicit evdev
+	// device paths are rejected when the keyboard is opened.
+	Device string `toml:"device"`
 }
 
 // Cores configures libretro core discovery.

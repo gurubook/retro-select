@@ -12,10 +12,10 @@ format = "auto" # auto | rgb565 | xrgb8888 (panel pixel format)
 
 [input]
 # Keyboard source for backends that don't provide input themselves
-# (fbdev, null). "auto" opens the first evdev keyboard found under
-# /dev/input; "off" disables keyboard input; or name a device path,
-# e.g. "/dev/input/event0". Ignored when the SDL2 backend is active
-# (it delivers keyboard input itself).
+# (fbdev, null): SDL2 reads the kernel input devices directly in
+# input-only mode. "auto" enables it; "off" disables keyboard input.
+# Ignored when the SDL2 backend is active (its window delivers
+# keyboard input itself).
 device = "auto"
 
 [cores]

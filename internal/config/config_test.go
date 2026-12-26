@@ -40,7 +40,7 @@ width = 240
 height = 320
 
 [input]
-device = "/dev/input/event1"
+device = "sdl"
 
 [cores]
 dirs = ["cores", "/usr/lib/libretro"]
@@ -71,8 +71,8 @@ exit_after_launch = false
 	if cfg.Display.Height != 320 {
 		t.Errorf("display.height = %d, want 320 (default kept)", cfg.Display.Height)
 	}
-	if cfg.Input.Device != "/dev/input/event1" {
-		t.Errorf("input.device = %q, want /dev/input/event1", cfg.Input.Device)
+	if cfg.Input.Device != "sdl" {
+		t.Errorf("input.device = %q, want sdl (file value must win)", cfg.Input.Device)
 	}
 	// Relative dirs resolve against the config file's directory.
 	want := filepath.Join(dir, "cores")

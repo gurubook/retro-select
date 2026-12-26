@@ -22,18 +22,18 @@ type Entry struct {
 // without any extension (no dot in its name) matches every core: ROMs
 // are not always named with one.
 func MatchesExt(name string, extensions []string) bool {
-	fmt.Println("Checking if", name, "matches extensions", extensions)
 	if len(extensions) == 0 {
-		fmt.Println("Zero extensions, accepting all files")
 		return true
 	}
 	if filepath.Ext(name) == "" {
-		fmt.Println("No extension, accepting all files")
 		return true
 	}
 	lower := strings.ToLower(name)
 	for _, ext := range extensions {
 		ext = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))
+		if ext == "" {
+			return true // an empty entry matches every file
+		}
 		if strings.HasSuffix(lower, "."+ext) {
 			return true
 		}
@@ -53,7 +53,6 @@ func List(dir string, extensions []string) ([]Entry, error) {
 	}
 	var out []Entry
 	for _, de := range dirents {
-		fmt.Println("Processing dir entry", de.Name())
 		if de.IsDir() {
 			continue
 		}

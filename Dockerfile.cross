@@ -6,15 +6,47 @@
 FROM golang:1.27-bookworm
 
 # The target handheld runs musl libc (1.2.6), NOT glibc: a glibc-dynamic
-# binary segfaults at startup there (the device ships only a musl-built
+# binary segfaults there (the device ships only a musl-built
 # ld-linux-armhf.so.3 stub and no libc.so.6). So build against musl with
 # the prebuilt musl.cc cross-toolchain (gcc 11.2.1, musl 1.2.2+50 — older
 # than the device's musl, so its exported symbols are a safe subset).
 RUN curl -sL https://musl.cc/arm-linux-musleabihf-cross.tgz \
 	| tar -xz -C /opt --strip-components=1
 
-# make cross-arm picks this up via the Makefile's CROSS_CC ?= default.
+# make cross-arm picks up CROSS_CC via the Makefile's CROSS_CC ?= default;
+# the cross tools must also be on PATH so SDL2's configure finds the
+# ${host}-prefixed compiler, archiver and friends.
 ENV CROSS_CC=/opt/bin/arm-linux-musleabihf-gcc
+ENV PATH=/opt/bin:$PATH
+
+# The device binary is built with -tags sdl: the SDL2 keyboard source
+# (internal/input) links SDL2 through go-sdl2's pkg-config directive.
+# Build a minimal SDL2 for the ARM target and install it under /opt/sdl2:
+# dummy video driver only (its "evdev" variant is the input-only keyboard
+# path SDL >= 2.24 offers), no window system, no audio, no libudev.
+# This copy only serves headers and link-time symbols — at runtime the
+# device's own libSDL2-2.0.so.0 (>= 2.24) is loaded, and every SDL API
+# retro-select uses is 2.0.0-era, so the two stay compatible.
+ARG SDL2_VERSION=2.30.12
+RUN set -eux; \
+	curl -sfL "https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-${SDL2_VERSION}.tar.gz" \
+		| tar -xz -C /tmp; \
+	cd "/tmp/SDL2-${SDL2_VERSION}"; \
+	./configure \
+		--host=arm-linux-musleabihf \
+		--prefix=/opt/sdl2 \
+		--enable-video-dummy \
+		--disable-video-x11 \
+		--disable-video-wayland \
+		--disable-video-kmsdrm \
+		--disable-audio \
+		--disable-libudev; \
+	make -j"$(nproc)" install; \
+	cd /; \
+	rm -rf "/tmp/SDL2-${SDL2_VERSION}"
+
+# go-sdl2 finds SDL2 through pkg-config; point it at the ARM install.
+ENV PKG_CONFIG_PATH=/opt/sdl2/lib/pkgconfig
 
 WORKDIR /src
 

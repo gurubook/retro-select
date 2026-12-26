@@ -65,7 +65,7 @@ type Backend interface {
 	// HandlesKeyboard reports whether PollActions delivers keyboard
 	// input. Backends that cannot (fbdev: a bare framebuffer has no
 	// input device attached) leave the keyboard to a separate source
-	// such as input.Keyboard (evdev).
+	// such as input.Keyboard (SDL2).
 	HandlesKeyboard() bool
 	// Close releases the backend.
 	Close() error

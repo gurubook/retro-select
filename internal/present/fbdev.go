@@ -72,12 +72,12 @@ func (b *FBDev) Present(canvas *Canvas) error {
 }
 
 // PollActions returns no actions: a framebuffer device has no input
-// attached. Keyboard input comes from a separate evdev source
+// attached. Keyboard input comes from a separate SDL2 source
 // (internal/input.Keyboard).
 func (b *FBDev) PollActions() []input.Action { return nil }
 
 // HandlesKeyboard reports false: fbdev is display-only, the caller is
-// expected to attach an evdev keyboard.
+// expected to attach an SDL2 keyboard.
 func (b *FBDev) HandlesKeyboard() bool { return false }
 
 func (b *FBDev) Close() error {
