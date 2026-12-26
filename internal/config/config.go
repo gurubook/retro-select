@@ -106,7 +106,7 @@ func Default() *Config {
 		RomDirs: map[string]string{},
 		UI:      UI{FontSize: 20},
 		Launch: Launch{
-			Template:        "retroarch -L {core} {rom}",
+			Template:        "retrorun-sdl2-picocalc \"{core}\" \"{rom}\"",
 			ExitAfterLaunch: true,
 		},
 	}
