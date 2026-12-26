@@ -1,7 +1,7 @@
 # retro-select
 
 A graphical ROM selector for [libretro](https://www.libretro.com/) cores, designed
-for small (320×320) framebuffer displays on Linux handhelds.
+for small (320×320) framebuffer displays on Linux handhelds like [clockwworkpi Picocalc](https://www.clockworkpi.com/picocalc) with Luckfox Lyra board, the main target.
 
 retro-select scans configured directories for `*_libretro.so` core shared
 objects, probes each one for its metadata (name, version, valid extensions),
