@@ -97,6 +97,14 @@ type App struct {
 	coreList listState
 	romList  listState
 
+	// List search (type-ahead): typing any printable character filters
+	// the active screen's list to the entries whose name contains the
+	// query (case-insensitive). matches holds indices into the active
+	// screen's full list; the lists themselves are never modified.
+	searching bool
+	query     []rune
+	matches   []int
+
 	message string // transient status line (footer)
 	quit    bool
 	dirty   bool
@@ -151,34 +159,146 @@ func (a *App) TakeLaunch() *LaunchRequest {
 	return l
 }
 
-// Handle applies a navigation action.
-func (a *App) Handle(act input.Action) {
-	if act == input.ActionNone {
+// Handle applies one input event: a navigation action or a typed
+// character. Any printable character starts (or continues) the
+// type-ahead search on the active screen; Backspace deletes the last
+// query character while searching and acts like Back otherwise.
+func (a *App) Handle(ev input.Event) {
+	if ev.Act == input.ActionNone && ev.Rune == 0 {
 		return
 	}
 	a.dirty = true
 	a.message = ""
-	if act == input.ActionQuit {
+	switch {
+	case ev.Act == input.ActionQuit:
 		a.quit = true
 		return
+	case ev.Rune != 0:
+		a.typeRune(ev.Rune)
+		return
+	case ev.Act == input.ActionDelete:
+		if a.searching {
+			a.deleteRune()
+			return
+		}
+		ev.Act = input.ActionBack // Backspace acts as Back outside search
 	}
 	switch a.screen {
 	case ScreenCores:
-		a.handleCores(act)
+		a.handleCores(ev.Act)
 	case ScreenRoms:
-		a.handleRoms(act)
+		a.handleRoms(ev.Act)
 	}
+}
+
+// typeRune appends a typed character to the search query and refilters
+// the active list.
+func (a *App) typeRune(r rune) {
+	a.searching = true
+	a.query = append(a.query, r)
+	a.refilter()
+}
+
+// deleteRune removes the last character of the query and refilters.
+// With an empty query it is a no-op: Esc exits search mode.
+func (a *App) deleteRune() {
+	if len(a.query) == 0 {
+		return
+	}
+	a.query = a.query[:len(a.query)-1]
+	a.refilter()
+}
+
+// refilter recomputes the matches for the current query (case-
+// insensitive substring) and snaps the cursor to the first match.
+func (a *App) refilter() {
+	q := strings.ToLower(string(a.query))
+	a.matches = a.matches[:0]
+	switch a.screen {
+	case ScreenCores:
+		for i, c := range a.cores {
+			if strings.Contains(strings.ToLower(c.Name), q) {
+				a.matches = append(a.matches, i)
+			}
+		}
+	case ScreenRoms:
+		for i, e := range a.roms {
+			if strings.Contains(strings.ToLower(e.Name), q) {
+				a.matches = append(a.matches, i)
+			}
+		}
+	}
+	st := a.activeList()
+	st.cursor = 0
+	st.offset = 0
+}
+
+// exitSearch leaves search mode, restoring the full list.
+func (a *App) exitSearch() {
+	a.clearSearch()
+	st := a.activeList()
+	st.cursor = 0
+	st.offset = 0
+}
+
+// clearSearch drops the search state without touching the lists. Used
+// on screen transitions, where the query belonged to the old screen.
+func (a *App) clearSearch() {
+	a.searching = false
+	a.query = nil
+	a.matches = nil
+}
+
+// activeList returns the list state of the current screen.
+func (a *App) activeList() *listState {
+	if a.screen == ScreenRoms {
+		return &a.romList
+	}
+	return &a.coreList
+}
+
+// listLen returns the number of entries in the active screen's visible
+// list: the full list when not searching, the matches otherwise.
+func (a *App) listLen() int {
+	if a.searching {
+		return len(a.matches)
+	}
+	if a.screen == ScreenRoms {
+		return len(a.roms)
+	}
+	return len(a.cores)
+}
+
+// fullIndex maps a visible-list position to an index in the active
+// screen's underlying full list, or -1 when the position is invalid
+// (empty search result).
+func (a *App) fullIndex(pos int) int {
+	if !a.searching {
+		return pos
+	}
+	if pos < 0 || pos >= len(a.matches) {
+		return -1
+	}
+	return a.matches[pos]
 }
 
 func (a *App) handleCores(act input.Action) {
 	switch act {
 	case input.ActionUp:
-		a.coreList.move(-1, len(a.cores))
+		a.coreList.move(-1, a.listLen())
 	case input.ActionDown:
-		a.coreList.move(+1, len(a.cores))
+		a.coreList.move(+1, a.listLen())
 	case input.ActionSelect:
-		a.selectCoreAt(a.coreList.cursor)
+		if a.searching && len(a.matches) == 0 {
+			a.message = "no matches"
+			return
+		}
+		a.selectCoreAt(a.fullIndex(a.coreList.cursor))
 	case input.ActionBack:
+		if a.searching {
+			a.exitSearch()
+			return
+		}
 		a.quit = true // root screen: back exits
 	}
 }
@@ -186,12 +306,16 @@ func (a *App) handleCores(act input.Action) {
 func (a *App) handleRoms(act input.Action) {
 	switch act {
 	case input.ActionUp:
-		a.romList.move(-1, len(a.roms))
+		a.romList.move(-1, a.listLen())
 	case input.ActionDown:
-		a.romList.move(+1, len(a.roms))
+		a.romList.move(+1, a.listLen())
 	case input.ActionSelect:
 		a.selectRom()
 	case input.ActionBack:
+		if a.searching {
+			a.exitSearch()
+			return
+		}
 		a.screen = ScreenCores
 		a.core = nil
 	}
@@ -227,15 +351,20 @@ func (a *App) selectCoreAt(index int) {
 	}
 	a.romList.cursor = 0
 	a.romList.offset = 0
+	a.clearSearch() // the query belonged to the core list
 	a.screen = ScreenRoms
 }
 
 func (a *App) selectRom() {
-	if len(a.roms) == 0 {
-		a.message = "no ROMs"
+	if a.listLen() == 0 {
+		if a.searching {
+			a.message = "no matches"
+		} else {
+			a.message = "no ROMs"
+		}
 		return
 	}
-	e := a.roms[a.romList.cursor]
+	e := a.roms[a.fullIndex(a.romList.cursor)]
 	// Build tokenizes the template first and substitutes afterwards, so
 	// ROM paths with spaces (or quotes) stay a single argument whether
 	// or not the template quotes the placeholder.
@@ -271,16 +400,37 @@ type listItem struct {
 }
 
 func (a *App) drawCores() {
+	hint := "ENTER=select ESC=quit"
+	if a.searching {
+		hint = "ENTER=select ESC=exit"
+	}
+	a.drawList("SELECT CORE", a.visibleCores(), &a.coreList, hint)
+}
+
+// visibleCores returns the core-list items currently shown: every
+// entry when not searching, the query matches otherwise.
+func (a *App) visibleCores() []listItem {
+	if a.searching {
+		items := make([]listItem, 0, len(a.matches))
+		for _, i := range a.matches {
+			items = append(items, coreListItem(a.cores[i]))
+		}
+		return items
+	}
 	items := make([]listItem, 0, len(a.cores))
 	for _, c := range a.cores {
-		it := listItem{text: c.Name}
-		if !c.Valid() {
-			it.text = c.Name + " (unavailable)"
-			it.dim = true
-		}
-		items = append(items, it)
+		items = append(items, coreListItem(c))
 	}
-	a.drawList("SELECT CORE", items, &a.coreList, "ENTER=select ESC=quit")
+	return items
+}
+
+func coreListItem(c cores.Core) listItem {
+	it := listItem{text: c.Name}
+	if !c.Valid() {
+		it.text = c.Name + " (unavailable)"
+		it.dim = true
+	}
+	return it
 }
 
 func (a *App) drawRoms() {
@@ -288,21 +438,43 @@ func (a *App) drawRoms() {
 	if a.core != nil {
 		title = a.core.Name
 	}
+	hint := "ENTER=launch ESC=back"
+	if a.searching {
+		hint = "ENTER=launch ESC=exit"
+	}
+	a.drawList(title, a.visibleRoms(), &a.romList, hint)
+}
+
+// visibleRoms returns the ROM-list items currently shown: every entry
+// when not searching, the query matches otherwise.
+func (a *App) visibleRoms() []listItem {
+	if a.searching {
+		items := make([]listItem, 0, len(a.matches))
+		for _, i := range a.matches {
+			items = append(items, listItem{text: a.roms[i].Name})
+		}
+		return items
+	}
 	items := make([]listItem, 0, len(a.roms))
 	for _, e := range a.roms {
 		items = append(items, listItem{text: e.Name})
 	}
-	a.drawList(title, items, &a.romList, "ENTER=launch ESC=back")
+	return items
 }
 
 func (a *App) drawList(title string, items []listItem, st *listState, hint string) {
 	W, H := a.canvas.W, a.canvas.H
 	rowH := a.fnt.Height() + 2*rowPad
+	hy := (headerH - a.fnt.Height()) / 2
 
-	// Header.
+	// Header: the title, or the search query while searching.
 	a.canvas.FillRect(0, 0, W, headerH, colPanel)
-	a.canvas.Text(a.fnt, padX, (headerH-a.fnt.Height())/2,
-		a.truncate(title, W-2*padX), colAccent)
+	if a.searching {
+		a.drawSearchQuery(hy)
+	} else {
+		a.canvas.Text(a.fnt, padX, hy,
+			a.truncate(title, W-2*padX), colAccent)
+	}
 
 	// Rows.
 	textW := W - 2*padX - 8
@@ -330,6 +502,9 @@ func (a *App) drawList(title string, items []listItem, st *listState, hint strin
 	a.canvas.Text(a.fnt, padX, posY, pos, colDim)
 
 	msg, msgCol := hint, colDim
+	if a.searching && len(items) == 0 {
+		msg, msgCol = "no matches", colAccent
+	}
 	if a.message != "" {
 		msg, msgCol = a.message, colAccent
 	}
@@ -337,6 +512,22 @@ func (a *App) drawList(title string, items []listItem, st *listState, hint strin
 	msgTrunc := a.truncate(msg, maxMsgW)
 	msgW := a.fnt.Measure(msgTrunc)
 	a.canvas.Text(a.fnt, W-padX-msgW, posY, msgTrunc, msgCol)
+}
+
+// drawSearchQuery renders the search query in the header, followed by
+// a block cursor drawn as a rectangle (font-independent).
+func (a *App) drawSearchQuery(y int) {
+	W := a.canvas.W
+	q := "> " + string(a.query)
+	blockW := a.fnt.Height() / 2
+	if blockW < 2 {
+		blockW = 2
+	}
+	maxW := W - 2*padX - blockW - 4
+	q = a.truncate(q, maxW)
+	qw := a.fnt.Measure(q)
+	a.canvas.Text(a.fnt, padX, y, q, colAccent)
+	a.canvas.FillRect(padX+qw+4, y, blockW, a.fnt.Height(), colAccent)
 }
 
 // truncate shortens s (rune-safe) with an ellipsis so it fits maxW pixels.

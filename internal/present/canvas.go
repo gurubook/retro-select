@@ -60,9 +60,10 @@ type Backend interface {
 	Size() (int, int)
 	// Present shows a full canvas frame.
 	Present(canvas *Canvas) error
-	// PollActions returns pending input actions (non-blocking).
-	PollActions() []input.Action
-	// HandlesKeyboard reports whether PollActions delivers keyboard
+	// PollEvents returns pending input events (non-blocking):
+	// navigation actions and typed characters.
+	PollEvents() []input.Event
+	// HandlesKeyboard reports whether PollEvents delivers keyboard
 	// input. Backends that cannot (fbdev: a bare framebuffer has no
 	// input device attached) leave the keyboard to a separate source
 	// such as input.Keyboard (SDL2).

@@ -72,12 +72,12 @@ func runUI(args []string) error {
 
 	const tick = 10 * time.Millisecond
 	for {
-		actions := backend.PollActions()
+		events := backend.PollEvents()
 		if kb != nil {
-			actions = append(actions, kb.Poll()...)
+			events = append(events, kb.Poll()...)
 		}
-		for _, act := range actions {
-			app.Handle(act)
+		for _, ev := range events {
+			app.Handle(ev)
 			if app.Quit() {
 				return nil
 			}

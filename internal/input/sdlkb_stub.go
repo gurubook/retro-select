@@ -23,8 +23,8 @@ func OpenKeyboard(device string) (*Keyboard, error) {
 	}
 }
 
-// Poll returns no actions: no keyboard source is compiled in.
-func (k *Keyboard) Poll() []Action { return nil }
+// Poll returns no events: no keyboard source is compiled in.
+func (k *Keyboard) Poll() []Event { return nil }
 
 // Close is a no-op.
 func (k *Keyboard) Close() error { return nil }

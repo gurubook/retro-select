@@ -69,11 +69,15 @@ func (b *sdlBackend) Present(canvas *Canvas) error {
 }
 
 // HandlesKeyboard reports that the SDL2 backend delivers keyboard
-// input through PollActions; no separate keyboard source is needed.
+// input through PollEvents; no separate keyboard source is needed.
 func (b *sdlBackend) HandlesKeyboard() bool { return true }
 
-func (b *sdlBackend) PollActions() []input.Action {
-	var actions []input.Action
+// PollEvents drains pending SDL events into input events: window
+// quit/close become ActionQuit, key events go through the shared
+// input.KeyDownEvent translation (navigation actions and typed
+// characters).
+func (b *sdlBackend) PollEvents() []input.Event {
+	var events []input.Event
 	for {
 		ev := sdl.PollEvent()
 		if ev == nil {
@@ -81,28 +85,18 @@ func (b *sdlBackend) PollActions() []input.Action {
 		}
 		switch e := ev.(type) {
 		case *sdl.QuitEvent:
-			return append(actions, input.ActionQuit)
+			return append(events, input.Event{Act: input.ActionQuit})
 		case *sdl.WindowEvent:
 			if e.Event == sdl.WINDOWEVENT_CLOSE {
-				return append(actions, input.ActionQuit)
+				return append(events, input.Event{Act: input.ActionQuit})
 			}
 		case *sdl.KeyboardEvent:
-			if e.Type != sdl.KEYDOWN {
-				continue
+			if evt, ok := input.KeyDownEvent(e); ok {
+				events = append(events, evt)
 			}
-			act, ok := input.KeyAction(e.Keysym.Sym)
-			if !ok {
-				continue
-			}
-			// Allow key repeat only for movement; never for
-			// select/launch or quit.
-			if e.Repeat > 0 && act != input.ActionUp && act != input.ActionDown {
-				continue
-			}
-			actions = append(actions, act)
 		}
 	}
-	return actions
+	return events
 }
 
 func (b *sdlBackend) Close() error {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gurubook/retro-select/internal/config"
 	"github.com/gurubook/retro-select/internal/cores"
+	"github.com/gurubook/retro-select/internal/input"
 	"github.com/gurubook/retro-select/internal/ui"
 )
 
@@ -17,17 +18,19 @@ import (
 //
 //	retro-select render-frame [-out PATH] cores
 //	retro-select render-frame [-out PATH] -core NAME roms
+//	retro-select render-frame [-out PATH] -query QUERY <screen>
 func cmdRenderFrame(args []string) error {
 	cfgPath, rest := extractConfig(args)
 	fs := flag.NewFlagSet("render-frame", flag.ExitOnError)
 	out := fs.String("out", "frame.png", "output PNG path")
 	coreName := fs.String("core", "", "core name (required for the roms screen)")
+	query := fs.String("query", "", "type-ahead search query to apply")
 	if err := fs.Parse(rest); err != nil {
 		return err
 	}
 	positional := fs.Args()
 	if len(positional) != 1 {
-		return fmt.Errorf("usage: retro-select render-frame [-out PATH] [-core NAME] <cores|roms>")
+		return fmt.Errorf("usage: retro-select render-frame [-out PATH] [-core NAME] [-query QUERY] <cores|roms>")
 	}
 	screen := strings.ToLower(positional[0])
 
@@ -61,6 +64,11 @@ func cmdRenderFrame(args []string) error {
 		app.SelectCore(idx)
 	default:
 		return fmt.Errorf("unknown screen %q (want cores|roms)", screen)
+	}
+	if *query != "" {
+		for _, r := range *query {
+			app.Handle(input.Event{Rune: r})
+		}
 	}
 
 	app.Draw()

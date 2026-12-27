@@ -18,6 +18,9 @@ pleasant to develop against on a desktop via an SDL2 window.
   `retro_init` and is side-effect free.
 - **Two-screen UI**: a paginated core list, then a paginated ROM list per
   core, drawn into an in-memory canvas with an embedded retro font.
+- **Type-ahead search**: typing any printable character on either list
+  filters it to the entries whose name contains the query (case-insensitive
+  substring); arrows and Enter keep navigating the matches.
 - **Multiple display backends**: Linux framebuffer (`fbdev`) for the device,
   SDL2 window for desktop development, and a null backend for headless use.
 - **Keyboard input everywhere**: every backend gets its keys from SDL2. The
@@ -77,6 +80,7 @@ retro-select list-roms /usr/lib/libretro/snes9x_libretro.so
 retro-select check                             # config + cores + roms + launch template
 retro-select render-frame cores                # -> frame.png
 retro-select render-frame -out roms.png -core snes9x roms
+retro-select render-frame -out search.png -query zeld -core snes9x roms
 ```
 
 Exit codes: `0` success, `1` runtime error, `2` unknown command.
@@ -171,17 +175,38 @@ template quotes it.
 
 Every backend maps the same keys (SDL2 key symbols):
 
-| Action             | Keys                                  |
-|--------------------|---------------------------------------|
-| Up                 | `↑` `W` `K`                           |
-| Down               | `↓` `S` `J`                           |
-| Select / launch    | `Enter`, keypad `Enter`, `Space`, `Z` |
-| Back               | `Esc`, `X`, `Backspace`               |
-| Quit               | `Q`                                   |
+| Action          | Keys                                          |
+|-----------------|-----------------------------------------------|
+| Up / down       | `↑` `↓`                                       |
+| Select / launch | `Enter`, keypad `Enter`                       |
+| Back            | `Esc`                                         |
+| Delete char     | `Backspace` (search query)                    |
+| Search          | any printable key — letters, digits, space, … |
 
-`Back` on the core list (the root screen) quits. Key auto-repeat is honored
-for movement only — never for select, back or quit — so a held key cannot
-fire off launches.
+Letter keys are not navigation keys: every printable character feeds the
+type-ahead search (below). `Backspace` deletes the last query character
+while searching, and acts like `Back` otherwise. There is no dedicated quit
+key — `Back` on the core list (the root screen) quits, and closing the SDL
+window quits on desktop.
+
+Key auto-repeat is honored for movement and typed text only — never for
+select, back, delete or quit — so a held key cannot fire off launches.
+
+### Search
+
+Typing any printable character on the core list or the ROM list narrows it
+to the entries whose name contains the query (case-insensitive substring
+match). The query is shown in the header (`> query` with a block cursor),
+the footer position counts within the matches, and the cursor jumps to the
+first match. While searching:
+
+- `↑` / `↓` move within the matches (wrapping);
+- `Enter` selects/launches the highlighted match;
+- `Backspace` deletes the last character (an empty query matches
+  everything);
+- `Esc` exits search and restores the full list.
+
+Search state belongs to one screen: opening a core or going back clears it.
 
 ## Display backends
 
@@ -218,14 +243,18 @@ third_party/          vendored libretro.h (API header only)
 
 Design notes:
 
-- The UI is a pure state machine: `Handle` consumes `input.Action` values,
-  `Draw` renders into a `present.Canvas`, and selecting a ROM produces a
-  `LaunchRequest` the caller executes. No I/O inside `internal/ui`.
+- The UI is a pure state machine: `Handle` consumes `input.Event` values
+  (navigation actions and typed characters), `Draw` renders into a
+  `present.Canvas`, and selecting a ROM produces a `LaunchRequest` the
+  caller executes. No I/O inside `internal/ui`.
 - The core prober intentionally never closes `dlopen` handles — `dlclose` on
   a libretro core can crash the process.
-- The key map lives in one place (`input.KeyAction`) and is shared by the
+- The key map and the character mapping live in one place (`input.KeyAction`
+  / `input.KeyChar`, combined by `input.KeyDownEvent`) and are shared by the
   SDL2 window backend and the input-only keyboard source; SDL's evdev driver
-  does the kernel-event decoding (and device detection) for us.
+  does the kernel-event decoding (and device detection) for us. Characters
+  come from the key symbols themselves (ASCII-valued by SDL design), never
+  from `SDL_TEXTINPUT` events, so the device and the desktop behave the same.
 
 ## Building
 

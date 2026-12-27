@@ -53,11 +53,11 @@ type Null struct{}
 // NewNull returns a Null backend.
 func NewNull() *Null { return &Null{} }
 
-func (n *Null) Size() (int, int)            { return 0, 0 }
-func (n *Null) Present(*Canvas) error       { return nil }
-func (n *Null) PollActions() []input.Action { return nil }
-func (n *Null) HandlesKeyboard() bool       { return false }
-func (n *Null) Close() error                { return nil }
+func (n *Null) Size() (int, int)          { return 0, 0 }
+func (n *Null) Present(*Canvas) error     { return nil }
+func (n *Null) PollEvents() []input.Event { return nil }
+func (n *Null) HandlesKeyboard() bool     { return false }
+func (n *Null) Close() error              { return nil }
 
 // checkFormat compares an explicit configured format against the device's
 // bits-per-pixel; it returns a warning string ("" when they agree or the

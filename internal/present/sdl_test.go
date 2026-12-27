@@ -12,9 +12,9 @@ import (
 	"github.com/veandco/go-sdl2/sdl"
 )
 
-// TestSDLBackendPollActions drives the backend through the shared
-// input.KeyAction map (tested in the input package).
-func TestSDLBackendPollActions(t *testing.T) {
+// TestSDLBackendPollEvents drives the backend through the shared
+// input.KeyDownEvent translation (tested in the input package).
+func TestSDLBackendPollEvents(t *testing.T) {
 	os.Setenv("SDL_VIDEODRIVER", "dummy")
 	defer os.Unsetenv("SDL_VIDEODRIVER")
 
@@ -44,13 +44,20 @@ func TestSDLBackendPollActions(t *testing.T) {
 	push(sdl.K_DOWN, 0)
 	push(sdl.K_RETURN, 0)
 	push(sdl.K_RETURN, 1) // repeat: select must be ignored
-	push(sdl.K_a, 0)      // unmapped: ignored
+	push(sdl.K_a, 0)      // text: types 'a'
+	push(sdl.K_x, 0)      // text: types 'x' (was: back)
 	push(sdl.K_DOWN, 1)   // repeat: movement allowed
 
-	got := b.PollActions()
-	want := []input.Action{input.ActionDown, input.ActionSelect, input.ActionDown}
+	got := b.PollEvents()
+	want := []input.Event{
+		{Act: input.ActionDown},
+		{Act: input.ActionSelect},
+		{Rune: 'a'},
+		{Rune: 'x'},
+		{Act: input.ActionDown},
+	}
 	if !slices.Equal(got, want) {
-		t.Errorf("PollActions = %v, want %v", got, want)
+		t.Errorf("PollEvents = %v, want %v", got, want)
 	}
 
 	// Present must accept a canvas of the backend's size.
